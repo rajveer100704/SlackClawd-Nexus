@@ -1,4 +1,4 @@
-# 🤖 Slack AI Assistant v2
+# 🤖 SlackClawd-Nexus
 
 > **An intelligent Slack bot powered by RAG (Retrieval Augmented Generation), Long-Term Memory, and MCP (Model Context Protocol) for GitHub & Notion integration.**
 
@@ -34,7 +34,7 @@
 
 ## 🌟 Overview
 
-This Slack AI Assistant is a production-grade conversational AI that combines three powerful systems:
+This SlackClawd-Nexus is a production-grade conversational AI that combines three powerful systems:
 
 | System | Purpose | Technology |
 |--------|---------|------------|
@@ -147,8 +147,8 @@ This Bot:         User → Memory Recall → RAG Context → LLM + 59 Tools → 
 │  Slack messages  │    │  & preferences   │    │  │   Server   │  │
 │                  │    │                  │    │  └────────────┘  │
 │  Embeddings:     │    │  Extraction:     │    │  ┌────────────┐  │
-│  OpenAI          │    │  gpt-4o-mini     │    │  │   Notion   │  │
-│  text-embed-3    │    │                  │    │  │   Server   │  │
+│  Gemini          │    │  gemini 2.5      │    │  │   Notion   │  │
+│  embedding-001   │    │  flash           │    │  │   Server   │  │
 │                  │    │                  │    │  └────────────┘  │
 └──────────────────┘    └──────────────────┘    └──────────────────┘
           │                         │                         │
@@ -217,7 +217,7 @@ This Bot:         User → Memory Recall → RAG Context → LLM + 59 Tools → 
 │  │   ├── SLACK_TOOLS (12 built-in)                              │
 │  │   └── MCP_TOOLS (47 from GitHub + Notion)                    │
 │  │                                                              │
-│  ├── 5. LLM CALL (GPT-4o)                                       │
+│  ├── 5. LLM CALL (Gemini)                                       │
 │  │   └── Loop while tool_calls exist:                           │
 │  │       ├── Execute tool (Slack or MCP)                        │
 │  │       ├── Add result to messages                             │
@@ -298,7 +298,7 @@ When a user sends a message, here's the complete flow:
 │ • Returns: User preferences, past context, stored facts                         │
 │                                                                                 │
 │ Example memories found:                                                         │
-│ • "User's GitHub username is VizuaraAI"                                         │
+│ • "User's GitHub username is rajveer100704"                                         │
 │ • "User prefers detailed technical explanations"                                │
 │ • "User is co-founder of Vizuara AI Labs"                                       │
 │                                                                                 │
@@ -338,7 +338,7 @@ When a user sends a message, here's the complete flow:
 │   {                                                                             │
 │     role: "system",                                                             │
 │     content: "## What I Remember About You\n                                    │
-│               1. User's GitHub username is VizuaraAI\n                          │
+│               1. User's GitHub username is rajveer100704\n                          │
 │               2. User prefers detailed explanations..."                         │
 │   },                                                                            │
 │   {                                                                             │
@@ -363,7 +363,7 @@ When a user sends a message, here's the complete flow:
 │ STEP 5: LLM DECISION & TOOL CALLS                                               │
 │ ─────────────────────────────────                                               │
 │                                                                                 │
-│ GPT-4o analyzes the request and decides to call tools:                          │
+│ Gemini analyzes the request and decides to call tools:                          │
 │                                                                                 │
 │ ┌─────────────────────────────────────────────────────────────────────────────┐ │
 │ │ LLM Response #1:                                                            │ │
@@ -395,8 +395,8 @@ When a user sends a message, here's the complete flow:
 │ │     {                                                                       │ │
 │ │       function: "github_create_issue",                                      │ │
 │ │       arguments: {                                                          │ │
-│ │         owner: "VizuaraAI",                                                 │ │
-│ │         repo: "nano-kimi",                                                  │ │
+│ │         owner: "rajveer100704",                                                 │ │
+│ │         repo: "SyncSpace",                                                  │ │
 │ │         title: "Fix login timeout bug",                                     │ │
 │ │         body: "As discussed on Oct 5..."                                    │ │
 │ │       }                                                                     │ │
@@ -481,11 +481,11 @@ RAG allows the bot to search through historical Slack messages and use them as c
 
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
 │    SLACK     │     │   MESSAGE    │     │  EMBEDDING   │     │   VECTOR     │
-│   CHANNELS   │────▶│  EXTRACTOR   │────▶│   MODEL      │────▶│    STORE     │
+│   CHANNELS   │────▶│  EXTRACTOR   │────▶│   MODEL      │────▶│    STORE   │
 │              │     │              │     │              │     │              │
-│ #general     │     │ • Text       │     │ OpenAI       │     │ ChromaDB     │
-│ #dev-team    │     │ • User       │     │ text-embed-  │     │ (Local)      │
-│ #random      │     │ • Timestamp  │     │ 3-small      │     │              │
+│ #general     │     │ • Text       │     │ Gemini       │     │ ChromaDB     │
+│ #dev-team    │     │ • User       │     │ embedding-   │     │ (Local)      │
+│ #random      │     │ • Timestamp  │     │ 001          │     │              │
 │              │     │ • Channel    │     │              │     │ 254 docs     │
 │              │     │ • Thread     │     │ 1536 dims    │     │ indexed      │
 └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
@@ -508,7 +508,7 @@ RAG allows the bot to search through historical Slack messages and use them as c
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `RAG_ENABLED` | `true` | Enable/disable RAG |
-| `RAG_EMBEDDING_MODEL` | `text-embedding-3-small` | OpenAI embedding model |
+| `RAG_EMBEDDING_MODEL` | `text-embedding-3-small` | Gemini embedding model |
 | `RAG_MAX_RESULTS` | `10` | Max documents to retrieve |
 | `RAG_MIN_SIMILARITY` | `0.3` | Minimum relevance score (0-1) |
 | `RAG_INDEX_INTERVAL_MINUTES` | `60` | How often to re-index |
@@ -516,7 +516,7 @@ RAG allows the bot to search through historical Slack messages and use them as c
 #### Key Files
 
 - `src/rag/vectorstore.ts` - Vector storage (ChromaDB)
-- `src/rag/embeddings.ts` - OpenAI embeddings
+- `src/rag/embeddings.ts` - Gemini embeddings
 - `src/rag/indexer.ts` - Background message indexer
 - `src/rag/retriever.ts` - Semantic search
 
@@ -539,13 +539,13 @@ mem0 is a cloud-based memory system that automatically extracts and stores facts
                             ══════════════════════════════
 
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│ CONVERSATION │     │    GPT-4o    │     │    FACT      │     │   MEM0       │
-│              │────▶│    MINI      │────▶│  EXTRACTION  │────▶│   CLOUD      │
+│ CONVERSATION │     │    Gemini    │     │    FACT      │     │   MEM0       │
+│              │────▶│   2.5 Flash │────▶│  EXTRACTION │────▶│   CLOUD    │
 │              │     │              │     │              │     │              │
 │ User: "My    │     │ Analyzes     │     │ Extracted:   │     │ Stores per   │
 │  GitHub is   │     │ conversation │     │ "User's      │     │ user_id      │
-│  VizuaraAI"  │     │ for facts    │     │  GitHub is   │     │              │
-│              │     │              │     │  VizuaraAI"  │     │ Searchable   │
+│rajveer100704"│     │ for facts    │     │  GitHub is   │     │              │
+│              │     │              │     │rajveer100704"│     │ Searchable   │
 │ Bot: "Got    │     │              │     │              │     │ via API      │
 │  it!"        │     │              │     │              │     │              │
 └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
@@ -555,11 +555,11 @@ mem0 is a cloud-based memory system that automatically extracts and stores facts
 
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
 │    USER      │     │   MEM0       │     │  SEMANTIC    │     │  MEMORY      │
-│   MESSAGE    │────▶│   CLOUD      │────▶│   SEARCH     │────▶│  CONTEXT     │
+│   MESSAGE    │────▶│   CLOUD      │────▶│   SEARCH     │────▶│  CONTEXT   │
 │              │     │              │     │              │     │              │
 │ "List my     │     │ Query by     │     │ Find         │     │ "User's      │
 │  repos"      │     │ user_id +    │     │ relevant     │     │  GitHub is   │
-│              │     │ semantic     │     │ memories     │     │  VizuaraAI"  │
+│              │     │ semantic     │     │ memories     │     │rajveer100704"│
 └──────────────┘     └──────────────┘     └──────────────┘     └──────────────┘
                                                                       │
                                                                       ▼
@@ -571,9 +571,9 @@ mem0 is a cloud-based memory system that automatically extracts and stores facts
 | Type | Example | How It's Used |
 |------|---------|---------------|
 | **Preferences** | "User prefers concise responses" | Adjusts response style |
-| **Identity** | "User is co-founder of Vizuara" | Personalizes context |
-| **Technical** | "User's GitHub is VizuaraAI" | Pre-fills tool arguments |
-| **Projects** | "User is working on nano-kimi" | Understands context |
+| **Identity** | "User is intern in these companies" | Personalizes context |
+| **Technical** | "User's GitHub is rajveer100704" | Pre-fills tool arguments |
+| **Projects** | "User is working on SyncSpace" | Understands context |
 | **Interests** | "User cares about SOP, LOR" | Prioritizes topics |
 
 #### Memory Tools (User-Controlled)
@@ -675,8 +675,8 @@ TOOL CALL:
   "params": {
     "name": "create_issue",
     "arguments": {
-      "owner": "VizuaraAI",
-      "repo": "nano-kimi",
+      "owner": "rajveer100704",
+      "repo": "SyncSpace",
       "title": "Fix bug",
       "body": "Description..."
     }
@@ -707,7 +707,7 @@ TOOL CALL:
 - Node.js 18+
 - npm or yarn
 - Slack workspace (admin access)
-- OpenAI API key
+- Gemini API key
 - GitHub Personal Access Token (for MCP)
 - Notion Integration Token (for MCP)
 - mem0 API key (for memory)
@@ -715,8 +715,8 @@ TOOL CALL:
 ### Step 1: Clone & Install
 
 ```bash
-git clone https://github.com/yourusername/slack-ai-assistant-v2.git
-cd slack-ai-assistant-v2
+git clone https://github.com/yourusername/SlackClawd-Nexus.git
+cd SlackClawd-Nexus
 npm install
 ```
 
@@ -749,8 +749,8 @@ npm install
 
 ### Step 3: Get API Keys
 
-**OpenAI:**
-1. Go to [platform.openai.com](https://platform.openai.com)
+**Gemini:**
+1. Go to [platform.Gemini.com](https://aistudio.google.com/app/api-keys)
 2. Create API key
 
 **GitHub:**
@@ -782,7 +782,7 @@ SLACK_APP_TOKEN=xapp-your-app-token
 SLACK_USER_TOKEN=xoxp-your-user-token
 
 # AI
-OPENAI_API_KEY=sk-your-openai-key
+Gemini_API_KEY=sk-your-Gemini-key
 DEFAULT_MODEL=gpt-4o
 
 # Memory
@@ -799,7 +799,7 @@ RAG_ENABLED=true
 ### AI Email Operations Agent 🤖📧
 
 An autonomous AI agent that manages your Gmail inbox using an Event-Driven Architecture.
-It uses **Groq (Llama 3 70b)** for reasoning and **local RAG** for context.
+It uses **Gemini 2.5 Flash** for reasoning and **local RAG** for context.
 
 ## 🚀 Features
 
@@ -855,10 +855,10 @@ GMAIL_REDIRECT_URI=http://localhost:3000/oauth2callback
 GMAIL_REFRESH_TOKEN=xxx
 GMAIL_TOPIC_NAME=projects/your-project/topics/gmail-events
 
-# LLM Provider (Groq / Ollama)
-LLM_PROVIDER=groq
-GROQ_API_KEY=gsk_xxx
-DEFAULT_MODEL=llama3-70b-8192
+# LLM Provider 
+LLM_PROVIDER=Gemini
+Gemini_API_KEY=Alzxxx
+DEFAULT_MODEL=2.5 Flash
 
 # Server
 PORT=3000
@@ -908,7 +908,7 @@ Features enabled:
   • Long-Term Memory: ✅
   • MCP (GitHub/Notion): ✅ github, notion
   • Task Scheduler: ✅
-  • AI Model: gpt-4o
+  • AI Model: Gemini 2.5 Flash
 
 Press Ctrl+C to stop
 ```
@@ -924,8 +924,8 @@ Press Ctrl+C to stop
 | `SLACK_BOT_TOKEN` | ✅ | - | Bot OAuth token (xoxb-) |
 | `SLACK_APP_TOKEN` | ✅ | - | App-level token (xapp-) |
 | `SLACK_USER_TOKEN` | ❌ | - | User token for reminders |
-| `OPENAI_API_KEY` | ✅ | - | OpenAI API key |
-| `DEFAULT_MODEL` | ❌ | `gpt-4o` | AI model to use |
+| `Gemini_API_KEY` | ✅ | - | Gemini API key |
+| `DEFAULT_MODEL` | ❌ | `gemini 2.5 flash` | AI model to use |
 | `MEM0_API_KEY` | ❌ | - | mem0 cloud API key |
 | `MEMORY_ENABLED` | ❌ | `true` | Enable memory system |
 | `GITHUB_PERSONAL_ACCESS_TOKEN` | ❌ | - | GitHub token for MCP |
@@ -954,7 +954,7 @@ Create `mcp-config.json` for custom MCP settings:
       "command": "npx",
       "args": ["-y", "@notionhq/notion-mcp-server"],
       "env": {
-        "OPENAPI_MCP_HEADERS": "{\"Authorization\": \"Bearer $NOTION_API_TOKEN\", \"Notion-Version\": \"2022-06-28\"}"
+        "GEMINI_MCP_HEADERS": "{\"Authorization\": \"Bearer $NOTION_API_TOKEN\", \"Notion-Version\": \"2022-06-28\"}"
       }
     }
   ]
@@ -1012,15 +1012,15 @@ Bot:  Here's a Python hello world (since you prefer Python):
 ```
 User: List my GitHub repos
 Bot:  Here are your repositories:
-      1. nano-kimi - Learn to build nano-kimi from scratch
+      1. SyncSpace - Learn to build SyncSpace from scratch
       2. Mixture_of_Experts - MoE implementation
       3. Machine-Learning-Teach-by-Doing
       ...
 
 User: Create an issue for the login bug
-Bot:  ✅ Created issue #42 in VizuaraAI/nano-kimi:
+Bot:  ✅ Created issue #42 in rajveer100704/SyncSpace:
       "Login timeout bug"
-      https://github.com/VizuaraAI/nano-kimi/issues/42
+      https://github.com/rajveer100704/SyncSpace/issues/42
 ```
 
 ### MCP (Notion)
@@ -1029,7 +1029,7 @@ Bot:  ✅ Created issue #42 in VizuaraAI/nano-kimi:
 User: Search Notion for project roadmap
 Bot:  Found 3 pages matching "project roadmap":
       1. Q4 Product Roadmap (last edited 2 days ago)
-      2. Engineering Roadmap 2024
+      2. Engineering Roadmap 2026
       3. Roadmap Template
 
       Would you like me to get the content of any of these?
@@ -1038,7 +1038,7 @@ Bot:  Found 3 pages matching "project roadmap":
 ### Combined (RAG + Memory + MCP)
 
 ```
-User: Remember my GitHub is VizuaraAI. Search Slack for bugs we 
+User: Remember my GitHub is rajveer100704. Search Slack for bugs we 
       discussed, then create issues for them.
 
 Bot:  ✅ I'll remember your GitHub username.
@@ -1050,7 +1050,7 @@ Bot:  ✅ I'll remember your GitHub username.
       • #42: Login timeout bug (from Oct 5 discussion)
       • #43: API caching issue (from Oct 12 discussion)
       
-      Created 2 issues in VizuaraAI/nano-kimi!
+      Created 2 issues in rajveer100704/SyncSpace!
 ```
 
 ---
@@ -1107,7 +1107,7 @@ Bot:  ✅ I'll remember your GitHub username.
 ## 📁 Project Structure
 
 ```
-slack-ai-assistant-v2/
+SlackClawd-Nexus/
 ├── src/
 │   ├── index.ts                 # Main entry point
 │   ├── config/
@@ -1124,14 +1124,14 @@ slack-ai-assistant-v2/
 │   ├── rag/
 │   │   ├── index.ts             # RAG exports
 │   │   ├── vectorstore.ts       # ChromaDB storage
-│   │   ├── embeddings.ts        # OpenAI embeddings
+│   │   ├── embeddings.ts        # Gemini embeddings
 │   │   ├── indexer.ts           # Background indexer
 │   │   └── retriever.ts         # Semantic search
 │   ├── mcp/
 │   │   ├── index.ts             # MCP exports
 │   │   ├── client.ts            # MCP client manager
 │   │   ├── config.ts            # MCP configuration
-│   │   └── tool-converter.ts    # MCP → OpenAI tool format
+│   │   └── tool-converter.ts    # MCP → Gemini tool format
 │   ├── tools/
 │   │   ├── slack-actions.ts     # Slack API wrappers
 │   │   └── scheduler.ts         # Task scheduler
@@ -1205,7 +1205,7 @@ The LLM decides when to use tools. Be explicit:
 ```
 ❌ "What repos do I have?"
 ✅ "Use GitHub to list my repositories"
-✅ "Search my GitHub repos for VizuaraAI"
+✅ "Search my GitHub repos for rajveer100704"
 ```
 
 ### Debug Mode
@@ -1269,7 +1269,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 🙏 Acknowledgments
 
 - [Slack Bolt.js](https://slack.dev/bolt-js/) - Slack app framework
-- [OpenAI](https://openai.com/) - LLM and embeddings
+- [Gemini](https://gemini.google.com/) - LLM and embeddings
 - [mem0](https://mem0.ai/) - Long-term memory
 - [Model Context Protocol](https://modelcontextprotocol.io/) - Tool integration standard
 - [ChromaDB](https://www.trychroma.com/) - Vector database
