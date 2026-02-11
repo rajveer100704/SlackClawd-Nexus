@@ -53,10 +53,9 @@
  * Provide to LLM as context
  */
 
-import { config } from '../config/index.js';
 import { createModuleLogger } from '../utils/logger.js';
 import { createEmbedding, preprocessText } from './embeddings.js';
-import { search, SearchResult, getDocuments } from './vectorstore.js';
+import { search, SearchResult } from './vectorstore.js';
 
 const logger = createModuleLogger('retriever');
 
@@ -66,22 +65,22 @@ const logger = createModuleLogger('retriever');
 export interface RetrievalOptions {
   // Number of results to return
   limit?: number;
-  
+
   // Minimum similarity score (0-1)
   minScore?: number;
-  
+
   // Filter by channel name
   channelName?: string;
-  
+
   // Filter by channel ID
   channelId?: string;
-  
+
   // Filter by user ID
   userId?: string;
-  
+
   // Include surrounding messages for context
   includeContext?: boolean;
-  
+
   // Number of messages before/after to include
   contextWindow?: number;
 }
@@ -93,20 +92,20 @@ export interface RetrievedDocument {
   // Core content
   text: string;
   score: number;
-  
+
   // Metadata
   channelName: string;
   userName: string;
   timestamp: string;
   messageId: string;
-  
+
   // Optional context (surrounding messages)
   contextBefore?: string[];
   contextAfter?: string[];
-  
+
   // Is this a thread reply?
   isThread: boolean;
-  
+
   // Formatted for LLM context
   formatted: string;
 }
@@ -139,15 +138,15 @@ export async function retrieve(
   options: RetrievalOptions = {}
 ): Promise<RetrievalResponse> {
   const startTime = Date.now();
-  
+
   const {
     limit = 10,
     minScore = 0.3,  // Lowered default for better recall
     channelName,
     channelId,
     userId,
-    includeContext = false,
-    contextWindow = 2,
+    includeContext: _includeContext = false,
+    contextWindow: _contextWindow = 2,
   } = options;
 
   logger.info(`Retrieving for query: "${query.substring(0, 50)}..."${channelName ? ` in #${channelName}` : ''}`);
@@ -156,7 +155,7 @@ export async function retrieve(
     // 1. Preprocess and embed the query
     const processedQuery = preprocessText(query) || query;
     logger.debug(`Processed query: "${processedQuery.substring(0, 50)}..."`);
-    
+
     const queryEmbedding = await createEmbedding(processedQuery);
 
     // 2. Search the vector store
@@ -177,17 +176,17 @@ export async function retrieve(
       const doc: RetrievedDocument = {
         text: result.text,
         score: result.score,
-        channelName: result.metadata.channelName,
-        userName: result.metadata.userName,
-        timestamp: result.metadata.timestamp,
-        messageId: result.metadata.messageTs,
+        channelName: result.metadata.channelName || '',
+        userName: result.metadata.userName || '',
+        timestamp: result.metadata.timestamp || new Date().toISOString(),
+        messageId: result.metadata.messageTs || '',
         isThread: result.metadata.isThread || false,
         formatted: formatForLLM(result),
       };
 
       // TODO: Add context retrieval if needed
       // This would fetch messages before/after from the same channel
-      
+
       retrievedDocs.push(doc);
     }
 
@@ -220,9 +219,9 @@ function formatForLLM(result: SearchResult): string {
     month: 'short',
     day: 'numeric',
   });
-  
+
   const threadIndicator = result.metadata.isThread ? ' (thread reply)' : '';
-  
+
   return `[${dateStr} in #${result.metadata.channelName}${threadIndicator}] ${result.metadata.userName}: ${result.text}`;
 }
 
@@ -248,7 +247,7 @@ export function buildContextString(docs: RetrievedDocument[]): string {
   }
 
   const header = '## Relevant Slack History\n\nThe following messages from your Slack workspace may be relevant:\n\n';
-  
+
   const messages = docs
     .map((doc, i) => `${i + 1}. ${doc.formatted}`)
     .join('\n');
@@ -291,7 +290,7 @@ export async function retrieveContext(
  */
 export function shouldUseRAG(query: string): boolean {
   const lowerQuery = query.toLowerCase();
-  
+
   // Indicators that RAG would help
   const ragIndicators = [
     'what did',
@@ -347,13 +346,13 @@ export function shouldUseRAG(query: string): boolean {
   }
 
   // Default: use RAG for question-like queries
-  return lowerQuery.includes('?') || 
-         lowerQuery.startsWith('what ') ||
-         lowerQuery.startsWith('who ') ||
-         lowerQuery.startsWith('when ') ||
-         lowerQuery.startsWith('where ') ||
-         lowerQuery.startsWith('why ') ||
-         lowerQuery.startsWith('how ');
+  return lowerQuery.includes('?') ||
+    lowerQuery.startsWith('what ') ||
+    lowerQuery.startsWith('who ') ||
+    lowerQuery.startsWith('when ') ||
+    lowerQuery.startsWith('where ') ||
+    lowerQuery.startsWith('why ') ||
+    lowerQuery.startsWith('how ');
 }
 
 /**
@@ -402,7 +401,7 @@ export function parseQueryFilters(query: string): {
     filters.userName = slackUserMatch[1];  // User ID
   } else {
     const userMatch = query.match(/(?:did\s+|@)(\w+)\s+say/i) ||
-                     query.match(/@(\w+)/);
+      query.match(/@(\w+)/);
     if (userMatch) {
       filters.userName = userMatch[1];
     }

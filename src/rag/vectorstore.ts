@@ -45,7 +45,7 @@ import { dirname, join } from 'path';
 const logger = createModuleLogger('vectorstore');
 
 // Collection name for Slack messages
-const COLLECTION_NAME = 'slack_messages';
+
 
 /**
  * Document metadata stored alongside embeddings.
@@ -53,17 +53,24 @@ const COLLECTION_NAME = 'slack_messages';
  */
 export interface DocumentMetadata {
   // Core message info
-  channelId: string;
-  channelName: string;
-  userId: string;
-  userName: string;
-  timestamp: string;      // ISO format
-  messageTs: string;      // Slack timestamp (unique ID)
-  
+  // Core message info
+  channelId?: string;       // Slack Channel ID
+  channelName?: string;     // Slack Channel Name or "Email"
+  userId?: string;          // Slack User ID
+  userName?: string;        // Slack Username or Sender Name
+  timestamp: string;        // ISO format
+  messageTs?: string;       // Slack timestamp
+
+  // Email specific
+  emailId?: string;
+  from?: string;
+  subject?: string;
+  hasAttachments?: boolean;
+
   // Optional context
   threadTs?: string;      // Parent thread timestamp
   isThread?: boolean;     // Is this a thread reply?
-  
+
   // For filtering
   indexedAt: string;      // When we indexed this
 }
@@ -175,7 +182,7 @@ class SimpleVectorStore {
     for (const doc of this.documents.values()) {
       // Apply filters (case-insensitive for channel and user names)
       if (channelId && doc.metadata.channelId !== channelId) continue;
-      if (channelName && doc.metadata.channelName.toLowerCase() !== channelName.toLowerCase()) continue;
+      if (channelName && (doc.metadata.channelName || '').toLowerCase() !== channelName.toLowerCase()) continue;
       if (userId && doc.metadata.userId !== userId) continue;
 
       // Calculate cosine similarity

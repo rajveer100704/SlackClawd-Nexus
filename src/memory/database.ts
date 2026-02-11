@@ -13,7 +13,7 @@ if (!existsSync(dbDir)) {
 }
 
 // Initialize database
-const db = new Database(config.app.databasePath);
+export const db = new Database(config.app.databasePath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -383,7 +383,7 @@ export function verifyPairingCode(code: string): string | null {
   const result = db.prepare(`
     SELECT user_id FROM pairing_codes
     WHERE code = ? AND expires_at > ? AND approved = 0
-  `).get(code.toUpperCase()) as { user_id: string } | undefined;
+  `).get(code.toUpperCase(), now) as { user_id: string } | undefined;
 
   return result?.user_id || null;
 }
@@ -449,5 +449,4 @@ export function closeDatabase(): void {
   }
 }
 
-// Export database instance for advanced queries
-export { db };
+// Export database functions only

@@ -1,4 +1,4 @@
-import { WebClient } from '@slack/web-api';
+import { WebClient, LogLevel } from '@slack/web-api';
 import { config } from '../config/index.js';
 import { createModuleLogger } from '../utils/logger.js';
 
@@ -6,16 +6,16 @@ const logger = createModuleLogger('slack-actions');
 
 // Initialize Slack client with logging
 const webClient = new WebClient(config.slack.botToken, {
-  logLevel: config.app.logLevel === 'debug' ? 'DEBUG' : 'INFO',
+  logLevel: config.app.logLevel === 'debug' ? LogLevel.DEBUG : LogLevel.INFO,
 });
 
 // User client for reminders (requires xoxp- token)
-const userClient = config.slack.userToken 
+const userClient = config.slack.userToken
   ? new WebClient(config.slack.userToken)
   : null;
 
 // Log the token prefix for debugging (safe - doesn't expose full token)
-logger.info(`Slack client initialized with token: ${config.slack.botToken.substring(0, 10)}...`);
+logger.info(`Slack client initialized with token: ${(config.slack.botToken || '').substring(0, 10)}...`);
 if (userClient) {
   logger.info(`User client initialized for reminders: ${config.slack.userToken!.substring(0, 10)}...`);
 } else {
@@ -148,9 +148,9 @@ export async function listChannels(): Promise<SlackChannel[]> {
       isPrivate: c.is_private || false,
       isMember: c.is_member || false,
     }));
-    
+
     logger.info(`Found ${channels.length} channels, ${channels.filter(c => c.isMember).length} where bot is member`);
-    
+
     return channels;
   } catch (error: any) {
     logger.error('Failed to list channels', { error: error?.data || error });
@@ -164,23 +164,23 @@ export async function listChannels(): Promise<SlackChannel[]> {
 export async function findChannel(nameOrId: string): Promise<SlackChannel | null> {
   const channels = await listChannels();
   const searchTerm = nameOrId.toLowerCase().replace('#', '').trim();
-  
+
   logger.info(`Searching for channel: "${searchTerm}" among ${channels.length} channels`);
-  
+
   // Try to match by name first
   let found = channels.find((c) => c.name.toLowerCase() === searchTerm);
-  
+
   // If not found, try to match by ID (case-insensitive for convenience)
   if (!found) {
     found = channels.find((c) => c.id.toLowerCase() === searchTerm);
   }
-  
+
   if (found) {
     logger.info(`Found channel: ${found.name} (ID: ${found.id}, isMember: ${found.isMember})`);
   } else {
     logger.warn(`Channel not found: "${searchTerm}". Available: ${channels.map(c => c.name).join(', ')}`);
   }
-  
+
   return found || null;
 }
 
@@ -197,7 +197,7 @@ export async function sendDirectMessage(
 ): Promise<{ success: boolean; ts?: string; error?: string }> {
   try {
     logger.info(`Opening DM channel with user: ${userId}`);
-    
+
     // Open DM channel with user
     const dmResult = await webClient.conversations.open({ users: userId });
     if (!dmResult.channel?.id) {
@@ -206,7 +206,7 @@ export async function sendDirectMessage(
     }
 
     logger.info(`DM channel opened: ${dmResult.channel.id}, sending message...`);
-    
+
     // Send message
     const msgResult = await webClient.chat.postMessage({
       channel: dmResult.channel.id,
@@ -218,13 +218,13 @@ export async function sendDirectMessage(
   } catch (error: any) {
     const slackError = error?.data?.error || error?.message || String(error);
     logger.error(`Failed to send DM to ${userId}: ${slackError}`, { error: error?.data || error });
-    
+
     const errorMessages: Record<string, string> = {
       'user_not_found': 'User not found.',
       'cannot_dm_bot': 'Cannot send direct messages to bot users.',
       'missing_scope': `Missing permission: ${error?.data?.needed}. Add im:write scope.`,
     };
-    
+
     const friendlyError = errorMessages[slackError] || `Failed to send DM: ${slackError}`;
     return { success: false, error: friendlyError };
   }
@@ -240,7 +240,7 @@ export async function sendChannelMessage(
 ): Promise<{ success: boolean; ts?: string; error?: string }> {
   try {
     logger.info(`Attempting to post message to channel: ${channelId}`);
-    
+
     const result = await webClient.chat.postMessage({
       channel: channelId,
       text: message,
@@ -251,10 +251,10 @@ export async function sendChannelMessage(
     return { success: true, ts: result.ts };
   } catch (error: any) {
     const slackError = error?.data?.error || error?.message || String(error);
-    logger.error(`Failed to send message to ${channelId}: ${slackError}`, { 
-      error: error?.data || error 
+    logger.error(`Failed to send message to ${channelId}: ${slackError}`, {
+      error: error?.data || error
     });
-    
+
     // Provide helpful error messages
     const errorMessages: Record<string, string> = {
       'channel_not_found': 'Channel not found. The channel may not exist or the bot cannot see it.',
@@ -267,7 +267,7 @@ export async function sendChannelMessage(
       'invalid_auth': 'Invalid bot token. Check SLACK_BOT_TOKEN in .env file.',
       'account_inactive': 'Bot account is inactive.',
     };
-    
+
     const friendlyError = errorMessages[slackError] || `Slack API error: ${slackError}`;
     return { success: false, error: friendlyError };
   }
@@ -281,27 +281,27 @@ export async function sendMessage(
   message: string
 ): Promise<{ success: boolean; ts?: string; error?: string }> {
   logger.info(`sendMessage called with target: "${target}"`);
-  
+
   // Check if it's a channel (starts with # or C)
   if (target.startsWith('#') || target.startsWith('C')) {
     const channelName = target.replace('#', '');
     logger.info(`Looking for channel: ${channelName}`);
-    
+
     const channel = await findChannel(channelName);
     if (!channel) {
       logger.error(`Channel not found: ${target}`);
       return { success: false, error: `Channel not found: ${target}. Use "list channels" to see available channels.` };
     }
-    
+
     logger.info(`Found channel: ${channel.name} (ID: ${channel.id}, isMember: ${channel.isMember})`);
-    
+
     if (!channel.isMember) {
-      return { 
-        success: false, 
-        error: `I'm not a member of #${channel.name}. Please invite me with: /invite @AI Assistant` 
+      return {
+        success: false,
+        error: `I'm not a member of #${channel.name}. Please invite me with: /invite @AI Assistant`
       };
     }
-    
+
     return sendChannelMessage(channel.id, message);
   }
 
@@ -336,7 +336,7 @@ export async function getChannelHistory(
 ): Promise<SlackMessage[]> {
   try {
     logger.info(`Fetching conversation history for channel: ${channelId}, limit: ${limit}`);
-    
+
     const result = await webClient.conversations.history({
       channel: channelId,
       limit,
@@ -371,7 +371,7 @@ export async function getChannelHistory(
   } catch (error: any) {
     const slackError = error?.data?.error || error?.message || String(error);
     logger.error(`Failed to get history for ${channelId}: ${slackError}`, { error: error?.data || error });
-    
+
     // Throw with a helpful message
     if (slackError === 'channel_not_found') {
       throw new Error('Channel not found or bot does not have access');
@@ -382,7 +382,7 @@ export async function getChannelHistory(
     if (slackError === 'missing_scope') {
       throw new Error(`Missing permission: ${error?.data?.needed}. Add channels:history or groups:history scope.`);
     }
-    
+
     throw new Error(slackError);
   }
 }
@@ -567,14 +567,14 @@ export async function scheduleMessage(
     // Convert Date to Unix timestamp (seconds)
     const postAt = Math.floor(sendAt.getTime() / 1000);
     const now = Math.floor(Date.now() / 1000);
-    
+
     logger.info(`scheduleMessage called:`);
     logger.info(`  Target: ${target}`);
     logger.info(`  Message: ${message}`);
     logger.info(`  Send at: ${sendAt.toISOString()} (Unix: ${postAt})`);
     logger.info(`  Now: ${new Date().toISOString()} (Unix: ${now})`);
     logger.info(`  Difference: ${postAt - now} seconds`);
-    
+
     // Ensure it's in the future (at least 1 minute from now)
     if (postAt <= now + 60) {
       logger.error(`Time too soon: postAt=${postAt}, now+60=${now + 60}`);
@@ -585,7 +585,7 @@ export async function scheduleMessage(
 
     // Clean up target - remove # prefix if present
     const cleanTarget = target.replace(/^#/, '').trim();
-    
+
     // Check if it's a channel ID (starts with C) or channel name
     if (cleanTarget.startsWith('C') && cleanTarget.length > 8) {
       // It's already a channel ID
@@ -630,7 +630,7 @@ export async function scheduleMessage(
   } catch (error: any) {
     const slackError = error?.data?.error || error?.message || String(error);
     logger.error(`Failed to schedule message: ${slackError}`, { error: error?.data || error });
-    
+
     const errorMessages: Record<string, string> = {
       'time_in_past': 'The scheduled time is in the past. Please choose a future time.',
       'time_too_far': 'The scheduled time is too far in the future (max 120 days).',
@@ -638,7 +638,7 @@ export async function scheduleMessage(
       'not_in_channel': 'Bot is not a member of this channel.',
       'invalid_time': 'Invalid time format.',
     };
-    
+
     return { success: false, error: errorMessages[slackError] || slackError };
   }
 }
@@ -703,17 +703,17 @@ export async function setReminder(
   // If no user token, return error indicating fallback should be used
   if (!userClient) {
     logger.warn('No user token available for reminders API');
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: 'NO_USER_TOKEN',
-      fallbackUsed: false 
+      fallbackUsed: false
     };
   }
 
   try {
     // Time can be a Date or a natural language string like "in 5 minutes", "tomorrow at 9am"
     let timeParam: string | number;
-    
+
     if (time instanceof Date) {
       timeParam = Math.floor(time.getTime() / 1000);
     } else {
@@ -734,7 +734,7 @@ export async function setReminder(
   } catch (error: any) {
     const slackError = error?.data?.error || error?.message || String(error);
     logger.error(`Failed to set reminder: ${slackError}`, { error: error?.data || error });
-    
+
     const errorMessages: Record<string, string> = {
       'cannot_parse': 'Could not understand the time. Try "in 5 minutes" or "tomorrow at 9am".',
       'time_in_past': 'The reminder time is in the past.',
@@ -742,7 +742,7 @@ export async function setReminder(
       'missing_scope': 'Missing permission: reminders:write. Please add this scope to the Slack app.',
       'not_allowed_token_type': 'Reminders require a User Token (xoxp-). Please configure SLACK_USER_TOKEN.',
     };
-    
+
     return { success: false, error: errorMessages[slackError] || slackError };
   }
 }
@@ -759,7 +759,7 @@ export async function listReminders(): Promise<{ id: string; text: string; time:
 
   try {
     const result = await userClient.reminders.list();
-    
+
     return (result.reminders || []).map((r: any) => ({
       id: r.id,
       text: r.text,

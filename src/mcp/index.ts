@@ -50,5 +50,7 @@ export {
 export {
   mcpToolToOpenAI,
   mcpToolsToOpenAI,
+  mcpToolToGemini,
+  mcpToolsToGemini,
   formatMCPResult,
 } from './tool-converter.js';

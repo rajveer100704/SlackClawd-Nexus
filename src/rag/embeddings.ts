@@ -31,36 +31,25 @@
  * Vector: [0.025, -0.039, 0.085, ..., 0.014] (very close to above!)
  */
 
-import OpenAI from 'openai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { config } from '../config/index.js';
 import { createModuleLogger } from '../utils/logger.js';
 
 const logger = createModuleLogger('embeddings');
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: config.ai.openaiApiKey,
-});
+// Initialize Gemini client
+const genAI = new GoogleGenerativeAI(config.ai.geminiApiKey || '');
 
 // Embedding model configuration
-// text-embedding-3-small: Good balance of quality and cost
-// text-embedding-3-large: Higher quality, more expensive
-const EMBEDDING_MODEL = 'text-embedding-3-small';
-const EMBEDDING_DIMENSIONS = 1536;
+const EMBEDDING_MODEL = config.rag.embeddingModel || 'gemini-embedding-001';
+const EMBEDDING_DIMENSIONS = 768; // text-embedding-004 usually outputs 768
 
 // Rate limiting configuration
-const MAX_BATCH_SIZE = 100; // OpenAI allows up to 2048, but we stay conservative
-const RATE_LIMIT_DELAY_MS = 100; // Small delay between batches
+const MAX_BATCH_SIZE = 100;
+const RATE_LIMIT_DELAY_MS = 100;
 
 /**
  * Create an embedding for a single text string.
- * 
- * @param text - The text to embed
- * @returns A vector of floating-point numbers representing the text
- * 
- * @example
- * const embedding = await createEmbedding("What is the deployment process?");
- * console.log(embedding.length); // 1536
  */
 export async function createEmbedding(text: string): Promise<number[]> {
   if (!text || text.trim().length === 0) {
@@ -69,14 +58,11 @@ export async function createEmbedding(text: string): Promise<number[]> {
   }
 
   try {
-    const response = await openai.embeddings.create({
-      model: EMBEDDING_MODEL,
-      input: text,
-    });
+    const model = genAI.getGenerativeModel({ model: EMBEDDING_MODEL });
+    const result = await model.embedContent(text);
+    const embedding = result.embedding.values;
 
-    const embedding = response.data[0].embedding;
     logger.debug(`Created embedding for text (${text.length} chars)`);
-    
     return embedding;
   } catch (error: any) {
     logger.error(`Failed to create embedding: ${error.message}`);
@@ -86,24 +72,6 @@ export async function createEmbedding(text: string): Promise<number[]> {
 
 /**
  * Create embeddings for multiple texts in a batch.
- * More efficient than calling createEmbedding() multiple times.
- * 
- * WHY BATCH?
- * ----------
- * - Reduces API calls (cost and latency)
- * - OpenAI processes batches more efficiently
- * - Better for indexing large amounts of content
- * 
- * @param texts - Array of texts to embed
- * @returns Array of embeddings in the same order as inputs
- * 
- * @example
- * const embeddings = await createEmbeddings([
- *   "First message",
- *   "Second message",
- *   "Third message"
- * ]);
- * // embeddings[0] corresponds to "First message", etc.
  */
 export async function createEmbeddings(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) {
@@ -123,26 +91,31 @@ export async function createEmbeddings(texts: string[]): Promise<number[][]> {
   }
 
   const results: number[][] = new Array(texts.length).fill(null);
-  
-  // Process in batches to respect rate limits
+
+  // Gemini currently doesn't have a dedicated batch embedding method in the Node SDK 
+  // that mirrors OpenAI's simple batch API perfectly, but we can do parallel requests 
+  // or use batchEmbedContents if supported by the specific model/SDK version.
+  // For safety and simplicity, we'll process valid texts in chunks with parallel requests.
+
+  const model = genAI.getGenerativeModel({ model: EMBEDDING_MODEL });
+
   for (let i = 0; i < validTexts.length; i += MAX_BATCH_SIZE) {
     const batch = validTexts.slice(i, i + MAX_BATCH_SIZE);
-    
+    logger.info(`Processing embedding batch ${Math.floor(i / MAX_BATCH_SIZE) + 1}/${Math.ceil(validTexts.length / MAX_BATCH_SIZE)}`);
+
     try {
-      logger.info(`Processing embedding batch ${Math.floor(i / MAX_BATCH_SIZE) + 1}/${Math.ceil(validTexts.length / MAX_BATCH_SIZE)}`);
-      
-      const response = await openai.embeddings.create({
-        model: EMBEDDING_MODEL,
-        input: batch.map(b => b.text),
+      // Parallelize requests within the batch
+      const promises = batch.map(async (item) => {
+        const result = await model.embedContent(item.text);
+        return { index: item.index, embedding: result.embedding.values };
       });
 
-      // Map results back to original positions
-      response.data.forEach((item, batchIndex) => {
-        const originalIndex = batch[batchIndex].index;
-        results[originalIndex] = item.embedding;
+      const batchResults = await Promise.all(promises);
+
+      batchResults.forEach(res => {
+        results[res.index] = res.embedding;
       });
 
-      // Small delay between batches to avoid rate limits
       if (i + MAX_BATCH_SIZE < validTexts.length) {
         await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_DELAY_MS));
       }
@@ -152,7 +125,7 @@ export async function createEmbeddings(texts: string[]): Promise<number[][]> {
     }
   }
 
-  // Fill in zeros for empty texts
+  // Fill in zeros for empty texts or failed requests (though we throw on fail above)
   for (let i = 0; i < results.length; i++) {
     if (results[i] === null) {
       results[i] = new Array(EMBEDDING_DIMENSIONS).fill(0);
@@ -198,7 +171,7 @@ export function cosineSimilarity(a: number[], b: number[]): number {
   }
 
   const magnitude = Math.sqrt(normA) * Math.sqrt(normB);
-  
+
   if (magnitude === 0) {
     return 0;
   }

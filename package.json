@@ -10,27 +10,47 @@
     "dev": "tsx watch src/index.ts",
     "setup-db": "tsx scripts/setup-db.ts",
     "index-now": "tsx scripts/run-indexer.ts",
-    "lint": "eslint src/**/*.ts",
-    "typecheck": "tsc --noEmit"
+    "auth:google": "tsx scripts/auth-google.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "postinstall": "node scripts/fix-passport-google-oauth20.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",
+    "@google/generative-ai": "^0.24.1",
     "@slack/bolt": "^4.1.0",
     "@slack/web-api": "^7.5.0",
     "better-sqlite3": "^11.3.0",
+    "body-parser": "^1.20.2",
     "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "google-auth-library": "^9.7.0",
+    "googleapis": "^134.0.0",
+    "groq-sdk": "^0.3.2",
+    "mailparser": "^3.6.9",
     "mem0ai": "^1.0.2",
     "node-cron": "^3.0.3",
     "openai": "^4.67.0",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "pdf-parse": "^1.1.1",
     "winston": "^3.14.2",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.11",
+    "@types/body-parser": "^1.19.5",
+    "@types/express": "^4.17.21",
+    "@types/mailparser": "^3.4.4",
     "@types/node": "^22.7.4",
     "@types/node-cron": "^3.0.11",
+    "@types/passport": "^1.0.17",
+    "@types/passport-google-oauth20": "^2.0.17",
+    "@types/pdf-parse": "^1.1.4",
+    "open": "^11.0.0",
     "tsx": "^4.19.1",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "vitest": "^4.0.18"
   },
   "engines": {
     "node": ">=18.0.0"

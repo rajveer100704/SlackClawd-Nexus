@@ -80,9 +80,9 @@ const servers: Map<string, MCPServer> = new Map();
  */
 export async function initializeMCP(): Promise<void> {
   logger.info('Initializing MCP servers...');
-  
+
   const config = loadMCPConfig();
-  
+
   if (config.servers.length === 0) {
     logger.warn('No MCP servers configured');
     return;
@@ -116,6 +116,7 @@ async function connectServer(config: MCPServerConfig): Promise<void> {
   const proc = spawn(config.command, config.args || [], {
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
+    shell: true,
   });
 
   const server: MCPServer = {
@@ -171,7 +172,7 @@ async function connectServer(config: MCPServerConfig): Promise<void> {
     // Discover available tools
     const toolsResponse = await sendRequest(server, 'tools/list', {}) as { tools: MCPTool[] };
     server.tools = toolsResponse.tools || [];
-    
+
     logger.info(`MCP server ${config.name} connected with ${server.tools.length} tools`);
     server.tools.forEach(tool => {
       logger.debug(`  - ${tool.name}: ${tool.description?.substring(0, 50)}...`);
@@ -200,12 +201,12 @@ function handleServerOutput(server: MCPServer, data: string): void {
 
     try {
       const message = JSON.parse(line) as JSONRPCResponse;
-      
+
       if (message.id !== undefined) {
         const pending = server.pendingRequests.get(message.id);
         if (pending) {
           server.pendingRequests.delete(message.id);
-          
+
           if (message.error) {
             pending.reject(new Error(message.error.message));
           } else {
@@ -225,7 +226,7 @@ function handleServerOutput(server: MCPServer, data: string): void {
 function sendRequest(server: MCPServer, method: string, params: Record<string, unknown>): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const id = ++server.requestId;
-    
+
     const request: JSONRPCRequest = {
       jsonrpc: '2.0',
       id,
@@ -296,7 +297,7 @@ export async function executeMCPTool(
   args: Record<string, unknown>
 ): Promise<unknown> {
   const server = servers.get(serverName);
-  
+
   if (!server) {
     throw new Error(`MCP server not connected: ${serverName}`);
   }

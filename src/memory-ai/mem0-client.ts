@@ -28,6 +28,8 @@
 import { config } from '../config/index.js';
 import { createModuleLogger } from '../utils/logger.js';
 
+import { MemoryClient } from 'mem0ai';
+
 const logger = createModuleLogger('mem0-client');
 
 // Types for mem0 responses
@@ -50,7 +52,7 @@ export interface SearchMemoryResult {
 }
 
 // Memory client instance
-let memoryInstance: any = null;
+let memoryInstance: MemoryClient | null = null;
 let isInitialized = false;
 
 /**
@@ -72,17 +74,9 @@ export async function initializeMemory(): Promise<void> {
       throw new Error('MEM0_API_KEY environment variable is required');
     }
 
-    // Import mem0ai MemoryClient for cloud API
-    const mem0Module = await import('mem0ai');
-    const MemoryClient = mem0Module.default || mem0Module.MemoryClient;
-    
-    if (!MemoryClient) {
-      throw new Error('MemoryClient not found in mem0ai package');
-    }
-
     // Initialize cloud client
     memoryInstance = new MemoryClient({ apiKey });
-    
+
     isInitialized = true;
     logger.info('✅ mem0 cloud client initialized');
   } catch (error: any) {
@@ -129,8 +123,8 @@ export async function addMemory(
       },
     });
 
-    const memories = result?.results || result || [];
-    
+    const memories = (result || []).map(m => ({ ...m, memory: m.memory || '' })) as MemoryItem[];
+
     if (memories.length > 0) {
       logger.info(`Stored ${memories.length} memories for user ${userId}`);
       memories.forEach((m: MemoryItem) => {
@@ -175,8 +169,8 @@ export async function searchMemory(
       limit,
     });
 
-    const memories = result?.results || [];
-    
+    const memories = (result || []).map(m => ({ ...m, memory: m.memory || '' })) as MemoryItem[];
+
     logger.debug(`Found ${memories.length} relevant memories`);
 
     return memories;
@@ -201,8 +195,8 @@ export async function getAllMemories(userId: string): Promise<MemoryItem[]> {
     logger.debug(`Getting all memories for user ${userId}`);
 
     const result = await memoryInstance.getAll({ user_id: userId });  // Cloud API uses user_id
-    const memories = result?.results || result || [];
-    
+    const memories = (result || []).map(m => ({ ...m, memory: m.memory || '' })) as MemoryItem[];
+
     logger.debug(`User ${userId} has ${memories.length} memories`);
 
     return memories;

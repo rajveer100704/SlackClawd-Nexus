@@ -795,17 +795,101 @@ NOTION_API_TOKEN=secret_your_notion_token
 
 # RAG
 RAG_ENABLED=true
+
+### AI Email Operations Agent 🤖📧
+
+An autonomous AI agent that manages your Gmail inbox using an Event-Driven Architecture.
+It uses **Groq (Llama 3 70b)** for reasoning and **local RAG** for context.
+
+## 🚀 Features
+
+- **Event-Driven**: Uses Gmail Push Notifications (Pub/Sub) for real-time response.
+- **Autonomous Reasoning**:
+  - **Planner**: Decides intent (Reply, Archive, Schedule).
+  - **Critic**: meaningful safety checks before acting.
+- **RAG Memory**: Indexes emails and attachments (PDFs) to learn context.
+- **Local Fallback**: Supports Ollama if cloud LLMs are unavailable.
+- **Tools**: Auto-reply, Archive, Draft creation.
+
+## 🛠️ Architecture
+
+```mermaid
+graph TD
+    Gmail(Gmail API) -->|Push Notification| PubSub(Google Pub/Sub)
+    PubSub -->|Webhook POST| Server[Express Webhook Server]
+    Server -->|Trigger| Adapter[Gmail Adapter]
+    Adapter -->|Fetch Changes| Gmail
+    Adapter -->|Raw Email| Parser[Email Parser]
+    Parser -->|Parsed Email| Agent[Agent Runner]
+    
+    subgraph "Reasoning Loop"
+    Agent --> Planner[Planner Module]
+    Planner -->|Plan| Critic[Critic Module]
+    Critic -->|Approved| Executor[Executor]
+    Critic -->|Rejected| Draft[Create Draft]
+    end
+    
+    subgraph "Memory"
+    Parser -->|Index| VectorStore[Chroma/Local Vector Store]
+    Agent -.->|Retrieve| VectorStore
+    end
 ```
 
-### Step 5: Run
+## 📦 Setup
 
+### 1. Prerequisites
+- Node.js > 18
+- Google Cloud Project with:
+  - Gmail API enabled
+  - Pub/Sub API enabled
+  - OAuth2 Credentials (`credentials.json`)
+
+### 2. Configuration
+Create a `.env` file:
+
+```env
+# Gmail Auth
+GMAIL_CLIENT_ID=xxx
+GMAIL_CLIENT_SECRET=xxx
+GMAIL_REDIRECT_URI=http://localhost:3000/oauth2callback
+GMAIL_REFRESH_TOKEN=xxx
+GMAIL_TOPIC_NAME=projects/your-project/topics/gmail-events
+
+# LLM Provider (Groq / Ollama)
+LLM_PROVIDER=groq
+GROQ_API_KEY=gsk_xxx
+DEFAULT_MODEL=llama3-70b-8192
+
+# Server
+PORT=3000
+WEBHOOK_SECRET=random_token_for_security
+```
+
+### 3. Run
 ```bash
-# Development (with hot reload)
-npm run dev
+# Install dependencies
+npm install
 
-# Production
-npm run build
+# Start Agent
 npm start
+```
+
+## 🧪 Development
+
+### Running Local Webhook
+Use ngrok to expose your local server to Google Pub/Sub:
+```bash
+ngrok http 3000
+```
+Update your Pub/Sub subscription push endpoint to: `https://your-ngrok-url/gmail/webhook`
+
+### Event Loop
+1. Email arrives at Gmail.
+2. Gmail publishes message to Pub/Sub topic.
+3. Pub/Sub pushes to your Webhook URL.
+4. Server validates token and triggers Adapter.
+5. Adapter fetches the specific email that changed.
+6. Agent processes it.
 ```
 
 ### Expected Output

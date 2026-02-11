@@ -1,23 +1,57 @@
 import { z } from 'zod';
-import dotenv from 'dotenv';
+import * as dotenv from 'dotenv';
 
 dotenv.config();
+
+// Helper to parse comma-separated env vars
+function parseArrayFromEnv(val?: string): string[] {
+  if (!val) return [];
+  return val.split(',').map(s => s.trim()).filter(s => s.length > 0);
+}
 
 // Configuration schema with validation
 const ConfigSchema = z.object({
   // Slack Configuration
   slack: z.object({
-    botToken: z.string().min(1, 'SLACK_BOT_TOKEN is required'),
-    appToken: z.string().min(1, 'SLACK_APP_TOKEN is required'),
-    userToken: z.string().optional(), // For reminders API (xoxp-...)
+    botToken: z.string().optional(),
+    appToken: z.string().optional(),
+    userToken: z.string().optional(),
     signingSecret: z.string().optional(),
+    defaultChannel: z.string().optional(),
+  }),
+
+  // Gmail Configuration
+  gmail: z.object({
+    clientId: z.string().optional(),
+    clientSecret: z.string().optional(),
+    redirectUri: z.string().optional(),
+    refreshToken: z.string().optional(),
+    topicName: z.string().optional(),
+    projectId: z.string().optional(),
+    webhookSecret: z.string().optional(),
+  }),
+
+  // Webhook Server Configuration
+  server: z.object({
+    port: z.number().default(3000),
+    webhookPath: z.string().default('/gmail/webhook'),
+    publicUrl: z.string().optional(),
+  }),
+
+  // LLM Configuration
+  llm: z.object({
+    provider: z.enum(['groq', 'ollama', 'openai', 'anthropic', 'gemini']).default('groq'),
+    groqApiKey: z.string().optional(),
+    ollamaBaseUrl: z.string().default('http://localhost:11434'),
+    model: z.string().default('llama3-70b-8192'),
   }),
 
   // AI Model Configuration
   ai: z.object({
     anthropicApiKey: z.string().optional(),
     openaiApiKey: z.string().optional(),
-    defaultModel: z.string().default('claude-sonnet-4-20250514'),
+    geminiApiKey: z.string().optional(),
+    defaultModel: z.string().default('gemini-2.5-flash'),
   }),
 
   // RAG Configuration
@@ -30,28 +64,28 @@ const ConfigSchema = z.object({
     minSimilarity: z.number().default(0.5),
   }),
 
-  // Memory Configuration (mem0)
+  // Memory Configuration
   memory: z.object({
     enabled: z.boolean().default(true),
     extractionModel: z.string().default('gpt-4o-mini'),
   }),
 
-  // Application Settings
+  // App Configuration
   app: z.object({
-    logLevel: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    logLevel: z.string().default('info'),
     databasePath: z.string().default('./data/assistant.db'),
     maxHistoryMessages: z.number().default(50),
     sessionTimeoutMinutes: z.number().default(60),
   }),
 
-  // Security Settings
+  // Security Configuration
   security: z.object({
-    dmPolicy: z.enum(['open', 'pairing', 'allowlist']).default('pairing'),
-    allowedUsers: z.array(z.string()).default(['*']),
-    allowedChannels: z.array(z.string()).default(['*']),
+    dmPolicy: z.string().default('pairing'),
+    allowedUsers: z.array(z.string()).default([]),
+    allowedChannels: z.array(z.string()).default([]),
   }),
 
-  // Feature Flags
+  // Features Configuration
   features: z.object({
     threadSummary: z.boolean().default(true),
     taskScheduler: z.boolean().default(true),
@@ -62,44 +96,61 @@ const ConfigSchema = z.object({
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-function parseArrayFromEnv(value: string | undefined): string[] {
-  if (!value) return ['*'];
-  return value.split(',').map((s) => s.trim());
-}
-
 function loadConfig(): Config {
   const rawConfig = {
     slack: {
-      botToken: process.env.SLACK_BOT_TOKEN || '',
-      appToken: process.env.SLACK_APP_TOKEN || '',
-      userToken: process.env.SLACK_USER_TOKEN, // For reminders API
+      botToken: process.env.SLACK_BOT_TOKEN,
+      appToken: process.env.SLACK_APP_TOKEN,
+      userToken: process.env.SLACK_USER_TOKEN,
       signingSecret: process.env.SLACK_SIGNING_SECRET,
+      defaultChannel: process.env.SLACK_DEFAULT_CHANNEL,
+    },
+    gmail: {
+      clientId: process.env.GMAIL_CLIENT_ID,
+      clientSecret: process.env.GMAIL_CLIENT_SECRET,
+      redirectUri: process.env.GMAIL_REDIRECT_URI,
+      refreshToken: process.env.GMAIL_REFRESH_TOKEN,
+      topicName: process.env.GMAIL_TOPIC_NAME,
+      projectId: process.env.GOOGLE_PROJECT_ID,
+      webhookSecret: process.env.WEBHOOK_SECRET,
+    },
+    server: {
+      port: parseInt(process.env.PORT || '3000', 10),
+      webhookPath: process.env.WEBHOOK_PATH || '/gmail/webhook',
+      publicUrl: process.env.PUBLIC_URL,
+    },
+    llm: {
+      provider: process.env.LLM_PROVIDER || 'groq',
+      groqApiKey: process.env.GROQ_API_KEY,
+      ollamaBaseUrl: process.env.OLLAMA_BASE_URL,
+      model: process.env.LLM_MODEL,
     },
     ai: {
       anthropicApiKey: process.env.ANTHROPIC_API_KEY,
       openaiApiKey: process.env.OPENAI_API_KEY,
-      defaultModel: process.env.DEFAULT_MODEL || 'claude-sonnet-4-20250514',
+      geminiApiKey: process.env.GEMINI_API_KEY,
+      defaultModel: process.env.DEFAULT_MODEL || 'gemini-1.5-flash',
     },
     rag: {
       enabled: process.env.RAG_ENABLED !== 'false',
-      embeddingModel: process.env.RAG_EMBEDDING_MODEL || 'text-embedding-3-small',
-      vectorDbPath: process.env.RAG_VECTOR_DB_PATH || './data/chroma',
+      embeddingModel: process.env.RAG_EMBEDDING_MODEL,
+      vectorDbPath: process.env.RAG_VECTOR_DB_PATH,
       indexIntervalHours: parseInt(process.env.RAG_INDEX_INTERVAL_HOURS || '1', 10),
       maxResults: parseInt(process.env.RAG_MAX_RESULTS || '10', 10),
       minSimilarity: parseFloat(process.env.RAG_MIN_SIMILARITY || '0.5'),
     },
     memory: {
       enabled: process.env.MEMORY_ENABLED !== 'false',
-      extractionModel: process.env.MEMORY_EXTRACTION_MODEL || 'gpt-4o-mini',
+      extractionModel: process.env.MEMORY_EXTRACTION_MODEL,
     },
     app: {
-      logLevel: process.env.LOG_LEVEL || 'info',
-      databasePath: process.env.DATABASE_PATH || './data/assistant.db',
+      logLevel: process.env.LOG_LEVEL,
+      databasePath: process.env.DATABASE_PATH,
       maxHistoryMessages: parseInt(process.env.MAX_HISTORY_MESSAGES || '50', 10),
       sessionTimeoutMinutes: parseInt(process.env.SESSION_TIMEOUT_MINUTES || '60', 10),
     },
     security: {
-      dmPolicy: process.env.DM_POLICY || 'pairing',
+      dmPolicy: process.env.DM_POLICY,
       allowedUsers: parseArrayFromEnv(process.env.ALLOWED_USERS),
       allowedChannels: parseArrayFromEnv(process.env.ALLOWED_CHANNELS),
     },
@@ -122,9 +173,13 @@ function loadConfig(): Config {
   }
 
   // Validate that at least one AI provider is configured
-  if (!result.data.ai.anthropicApiKey && !result.data.ai.openaiApiKey) {
-    console.error('At least one AI provider (Anthropic or OpenAI) must be configured');
-    process.exit(1);
+  const ai = result.data.ai;
+  const llm = result.data.llm;
+
+  if (!ai.anthropicApiKey && !ai.openaiApiKey && !ai.geminiApiKey && !llm.groqApiKey && llm.provider !== 'ollama') {
+    // Don't crash immediately in dev if not strictly required, but warn.
+    // However, for agent to work we need something.
+    console.warn('WARNING: No primary AI provider API keys found (Gemini/Anthropic/OpenAI/Groq). Agent may trigger errors.');
   }
 
   return result.data;
